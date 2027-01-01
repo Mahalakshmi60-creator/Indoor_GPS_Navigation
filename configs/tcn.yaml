@@ -4,7 +4,7 @@ extends: default.yaml
 model:
   name: tcn
   type: tcn
-  input_features: [lin_ax, lin_ay, lin_az, gx, gy, gz]
+  input_features: [lin_ax, lin_ay, lin_az, gx, gy, gz, yaw_sin, yaw_cos]
   output_dim: 2
   num_channels: [32, 32, 64, 64]
   kernel_size: 3

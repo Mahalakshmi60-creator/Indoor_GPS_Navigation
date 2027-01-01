@@ -4,7 +4,7 @@ extends: default.yaml
 model:
   name: uncertainty_tcn
   type: uncertainty_tcn  # "uncertainty_tcn" or "uncertainty_lstm"
-  input_features: [lin_ax, lin_ay, lin_az, gx, gy, gz]
+  input_features: [lin_ax, lin_ay, lin_az, gx, gy, gz, yaw_sin, yaw_cos]
   num_channels: [32, 32, 64, 64]
   hidden_size: 64
   num_layers: 2

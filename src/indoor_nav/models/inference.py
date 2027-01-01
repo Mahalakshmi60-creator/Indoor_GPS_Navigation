@@ -151,8 +151,16 @@ def train_model(
                     v_losses.append(float(lval.item()))
             val_loss = float(np.mean(v_losses)) if v_losses else train_loss
 
-        history.append({"epoch": epoch, "train_loss": train_loss, "val_loss": val_loss})
-        logger.info("Epoch %02d/%02d | train_loss=%.4f | val_loss=%.4f", epoch, epochs, train_loss, val_loss)
+        loss_type = "mse" if (not is_uncertainty or epoch <= warmup_epochs) else "nll"
+        history.append({"epoch": epoch, "loss_type": loss_type, "train_loss": train_loss, "val_loss": val_loss})
+        logger.info("Epoch %02d/%02d [%s] | train_loss=%.4f | val_loss=%.4f", epoch, epochs, loss_type, train_loss, val_loss)
+
+        # Reset checkpoint tracking when transitioning from MSE warmup to Gaussian NLL
+        # so an untrained-covariance warmup epoch can never beat an NLL-trained epoch.
+        if is_uncertainty and warmup_epochs > 0 and epoch == warmup_epochs + 1:
+            best_val_loss = float("inf")
+            best_state = None
+            epochs_no_improve = 0
 
         if val_loss < best_val_loss:
             best_val_loss = val_loss
@@ -186,7 +194,7 @@ def train_model(
         hpath = Path(history_csv_path)
         hpath.parent.mkdir(parents=True, exist_ok=True)
         with hpath.open("w", newline="", encoding="utf-8") as fh:
-            writer = csv.DictWriter(fh, fieldnames=["epoch", "train_loss", "val_loss"])
+            writer = csv.DictWriter(fh, fieldnames=["epoch", "loss_type", "train_loss", "val_loss"])
             writer.writeheader()
             writer.writerows(history)
 
