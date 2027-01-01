@@ -41,6 +41,7 @@ experiments/results/*
 *.keystore
 *.jks
 local.properties
+*.zip
 
 # Android / Gradle
 android-app/.gradle/

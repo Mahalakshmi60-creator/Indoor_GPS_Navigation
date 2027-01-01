@@ -230,7 +230,8 @@ def cmd_run_pdr(args: argparse.Namespace) -> int:
         )
 
     agg = aggregate_metrics(per_session)
-    _record_run_metadata(run_id, run_dir, cfg, "pdr", "synthetic" if is_synth else "user_data", is_synth)
+    ds_label = "synthetic" if is_synth else str(sessions[0][2].get("dataset_name", "user_data"))
+    _record_run_metadata(run_id, run_dir, cfg, "pdr", ds_label, is_synth)
     write_json({"aggregate": agg, "sessions": per_session}, run_dir / "metrics.json")
     generate_run_report(run_dir)
     logger.info("PDR run complete: %s | aggregate=%s", run_id, agg)
@@ -312,7 +313,8 @@ def cmd_train(args: argparse.Namespace) -> int:
         history_csv_path=run_dir / "training_history.csv",
     )
     is_synth = any(bool(m.get("is_synthetic_demo", False)) for _, _, m in sessions)
-    _record_run_metadata(run_id, run_dir, cfg, args.model, "synthetic" if is_synth else "user_data", is_synth, splits)
+    ds_label = "synthetic" if is_synth else str(sessions[0][2].get("dataset_name", "user_data"))
+    _record_run_metadata(run_id, run_dir, cfg, args.model, ds_label, is_synth, splits)
     write_json({"training": result, "splits": splits}, run_dir / "metrics.json")
     generate_run_report(run_dir)
     logger.info("Training finished: run_id=%s | best_val_loss=%.4f | ckpt=%s", run_id, result["best_val_loss"], ckpt_path)
@@ -542,7 +544,8 @@ def cmd_run_fusion(args: argparse.Namespace) -> int:
         )
 
     agg = aggregate_metrics(per_session)
-    _record_run_metadata(run_id, run_dir, cfg, f"fusion_{filter_type}", "synthetic" if is_synth else "user_data", is_synth)
+    ds_label = "synthetic" if is_synth else str(sessions[0][2].get("dataset_name", "user_data"))
+    _record_run_metadata(run_id, run_dir, cfg, f"fusion_{filter_type}", ds_label, is_synth)
     write_json({"aggregate": agg, "sessions": per_session}, run_dir / "metrics.json")
     generate_run_report(run_dir)
     logger.info("Fusion run complete: %s | map=%s | aggregate=%s", run_id, map_model is not None, agg)

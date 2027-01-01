@@ -74,3 +74,31 @@ def test_windowing_and_leakage_safe_splits() -> None:
     splits = split_sessions_by_group(sessions, group_key="user_split_id", seed=42)
     assert check_split_leakage(splits["train"], splits["val"], splits["test"]) == []
     assert len(splits["train"]) > 0 and len(splits["val"]) > 0 and len(splits["test"]) > 0
+
+
+def test_oxiod_syn_adapter_headerless_units_and_resampling() -> None:
+    from indoor_nav.data.loaders import adapt_oxiod_syn_dataframes
+
+    n = 1000  # 10 s at 100 Hz
+    imu = np.zeros((n, 16), dtype=float)
+    imu[:, 0] = 1.50e11  # simulate Excel-rounded timestamps
+    imu[:, 9] = -1.0     # gravity = -1 g along z (CoreMotion flat face-up)
+    imu[:, 12] = 0.1     # +0.1 g linear acceleration along z
+    imu[:, 13] = 40.0    # 40 uT magnetic field
+    gt = np.zeros((n, 9), dtype=float)
+    gt[:, 2] = np.linspace(0.0, 5.0, n)
+    gt[:, 3] = np.linspace(0.0, 3.0, n)
+
+    canon, gt_df = adapt_oxiod_syn_dataframes(
+        pd.DataFrame(imu),
+        pd.DataFrame(gt),
+        session_id="oxiod_test",
+        source_hz=100.0,
+        target_rate_hz=50.0,
+    )
+    assert len(canon) == 500
+    assert np.isclose(canon["az"].mean(), 1.1 * 9.80665, atol=1e-3)
+    assert np.isclose(canon["lin_az"].mean(), 0.1 * 9.80665, atol=1e-3)
+    assert not canon["baro_available"].any()
+    assert canon["pressure_hpa"].isna().all()
+    assert np.isclose(gt_df["x_m"].iloc[-1], 5.0, atol=0.05)

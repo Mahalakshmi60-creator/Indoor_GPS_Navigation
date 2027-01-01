@@ -309,3 +309,149 @@ def adapt_ridi_csv(path: str | Path, session_id: str | None = None) -> tuple[pd.
     if gt_df is not None:
         gt_df["ground_truth_source"] = "ridi_adapter"
     return canonical, gt_df
+
+
+def adapt_oxiod_syn_dataframes(
+    imu_df: pd.DataFrame,
+    gt_raw_df: pd.DataFrame,
+    session_id: str,
+    user_split_id: str = "oxiod_user_1",
+    placement: str = "handheld",
+    device_id_alias: str = "oxiod_iphone7p",
+    building_id: str = "oxiod_vicon",
+    floor_id: int = 0,
+    source_hz: float = 100.0,
+    target_rate_hz: float = 50.0,
+    gt_source: str = "oxiod_vicon",
+) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Adapt headerless OxIOD 2.0 ``syn/imu*.csv`` (16 cols) + ``vi*/tango*.csv`` (9 cols).
+
+    OxIOD 2.0 ``syn/imu*.csv`` columns (100 Hz, iOS CoreMotion convention):
+        0: timestamp (note: Excel-rounded to 1.50E+11 in several official Vicon subsets)
+        1..3: attitude (roll, pitch, yaw in rad)
+        4..6: rotation rate / gyro (rad/s)
+        7..9: gravity vector (g; points downward in CoreMotion)
+        10..12: user linear acceleration (g)
+        13..15: magnetic field (uT)
+
+    OxIOD ``syn/vi*.csv`` / ``tango*.csv`` columns:
+        0: timestamp, 1: frame_id/timestamp, 2..4: position (x, y, z in m), 5..8: quaternion.
+    """
+    if imu_df.shape[1] < 16 or gt_raw_df.shape[1] < 5:
+        raise ValueError(
+            f"Unexpected OxIOD shapes for {session_id}: imu={imu_df.shape}, gt={gt_raw_df.shape}"
+        )
+
+    gravity_mps2 = 9.80665
+    imu = imu_df.apply(pd.to_numeric, errors="coerce").to_numpy(dtype=float)
+    gt_arr = gt_raw_df.apply(pd.to_numeric, errors="coerce").to_numpy(dtype=float)
+
+    # Check whether col 0 timestamps are strictly monotonic and unrounded; otherwise use source_hz.
+    t_col = imu[:, 0]
+    if (
+        len(t_col) > 2
+        and np.all(np.isfinite(t_col))
+        and float(t_col[-1] - t_col[0]) > 1.0
+        and np.all(np.diff(t_col) >= 0)
+        and np.mean(np.diff(t_col) > 0) > 0.90
+    ):
+        t_imu = t_col - t_col[0]
+        # Avoid tiny duplicate timestamps from rounding
+        if np.any(np.diff(t_imu) <= 0):
+            t_imu = np.arange(len(imu), dtype=float) / float(source_hz)
+    else:
+        t_imu = np.arange(len(imu), dtype=float) / float(source_hz)
+
+    duration_s = float(t_imu[-1])
+    if duration_s <= 0.5:
+        raise ValueError(f"OxIOD session {session_id} duration too short: {duration_s:.3f}s")
+
+    # Map GT onto same relative duration (exact 1:1 when lengths match).
+    if len(gt_arr) == len(imu):
+        t_gt_src = t_imu
+    else:
+        t_gt_src = np.linspace(0.0, duration_s, len(gt_arr))
+
+    # Build uniform target grid at target_rate_hz (default 50 Hz)
+    dt = 1.0 / float(target_rate_hz)
+    t_target = np.arange(0.0, duration_s + 1e-9, dt, dtype=float)
+
+    def _interp_cols(src_t: np.ndarray, mat: np.ndarray) -> np.ndarray:
+        out = np.empty((len(t_target), mat.shape[1]), dtype=float)
+        for j in range(mat.shape[1]):
+            col = mat[:, j]
+            valid = np.isfinite(src_t) & np.isfinite(col)
+            if np.sum(valid) < 2:
+                out[:, j] = np.nan
+            else:
+                out[:, j] = np.interp(t_target, src_t[valid], col[valid])
+        return out
+
+    # Convert units to SI and match Android proper-acceleration sign (flat face-up -> az ~ +9.81 m/s^2).
+    att = imu[:, 1:4]
+    gyro = imu[:, 4:7]
+    grav_g = imu[:, 7:10]
+    lin_acc_g = imu[:, 10:13]
+    mag = imu[:, 13:16]
+
+    proper_acc = (lin_acc_g - grav_g) * gravity_mps2
+    lin_acc = lin_acc_g * gravity_mps2
+
+    proper_acc_t = _interp_cols(t_imu, proper_acc)
+    lin_acc_t = _interp_cols(t_imu, lin_acc)
+    gyro_t = _interp_cols(t_imu, gyro)
+    mag_t = _interp_cols(t_imu, mag)
+    att_t = _interp_cols(t_imu, att)
+    gt_xy_t = _interp_cols(t_gt_src, gt_arr[:, 2:4])
+
+    # Wrap yaw to [-pi, pi]
+    yaw_rad = (att_t[:, 2] + np.pi) % (2.0 * np.pi) - np.pi
+
+    canonical = pd.DataFrame(
+        {
+            "timestamp_s": t_target,
+            "ax": proper_acc_t[:, 0],
+            "ay": proper_acc_t[:, 1],
+            "az": proper_acc_t[:, 2],
+            "gx": gyro_t[:, 0],
+            "gy": gyro_t[:, 1],
+            "gz": gyro_t[:, 2],
+            "mx": mag_t[:, 0],
+            "my": mag_t[:, 1],
+            "mz": mag_t[:, 2],
+            "pressure_hpa": np.nan,
+            "barometer_altitude_m": np.nan,
+            "accel_available": np.all(np.isfinite(proper_acc_t), axis=1),
+            "gyro_available": np.all(np.isfinite(gyro_t), axis=1),
+            "mag_available": np.all(np.isfinite(mag_t), axis=1),
+            "baro_available": False,
+            "mag_accuracy": np.nan,
+            "roll_rad": att_t[:, 0],
+            "pitch_rad": att_t[:, 1],
+            "yaw_rad": yaw_rad,
+            "lin_ax": lin_acc_t[:, 0],
+            "lin_ay": lin_acc_t[:, 1],
+            "lin_az": lin_acc_t[:, 2],
+            "accel_norm": np.linalg.norm(proper_acc_t, axis=1),
+            "lin_accel_norm": np.linalg.norm(lin_acc_t, axis=1),
+            "gyro_norm": np.linalg.norm(gyro_t, axis=1),
+            "yaw_sin": np.sin(yaw_rad),
+            "yaw_cos": np.cos(yaw_rad),
+            "session_id": session_id,
+            "user_split_id": user_split_id,
+            "placement": placement,
+            "building_id": building_id,
+            "floor_id": int(floor_id),
+        }
+    )
+
+    gt_df = pd.DataFrame(
+        {
+            "timestamp_s": t_target,
+            "x_m": gt_xy_t[:, 0],
+            "y_m": gt_xy_t[:, 1],
+            "floor_id": int(floor_id),
+            "ground_truth_source": gt_source,
+        }
+    )
+    return canonical, gt_df
