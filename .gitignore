@@ -1,0 +1,59 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+dist/
+*.egg-info/
+.venv/
+venv/
+env/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Data, checkpoints, and run outputs (keep .gitkeep & README)
+data/raw/*
+!data/raw/.gitkeep
+data/processed/*
+!data/processed/.gitkeep
+data/floorplans/input/*
+!data/floorplans/input/.gitkeep
+data/floorplans/processed/*
+!data/floorplans/processed/.gitkeep
+checkpoints/*
+!checkpoints/.gitkeep
+experiments/runs/*
+!experiments/runs/.gitkeep
+experiments/results/*
+!experiments/results/.gitkeep
+
+# Local personal or secret files
+.env
+*.local
+*.keystore
+*.jks
+local.properties
+
+# Android / Gradle
+android-app/.gradle/
+android-app/build/
+android-app/app/build/
+android-app/.idea/
+android-app/*.iml
+android-app/app/*.iml
+android-app/.cxx/
+android-app/captures/
+
+# IDE / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

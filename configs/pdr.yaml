@@ -1,0 +1,34 @@
+# Pedestrian Dead Reckoning (PDR) baseline configuration.
+extends: default.yaml
+
+pdr:
+  target_rate_hz: 50.0
+  step_detection:
+    method: adaptive_peak
+    lowpass_cutoff_hz: 3.0
+    filter_order: 3
+    min_peak_height_mps2: 0.85
+    min_peak_prominence_mps2: 0.45
+    min_step_interval_s: 0.30
+    max_step_interval_s: 1.60
+    adaptive_window_s: 2.0
+    adaptive_std_factor: 0.55
+  stride:
+    model: weinberg  # "fixed", "weinberg", "kim"
+    fixed_length_m: 0.70
+    weinberg_k: 0.46
+    kim_k: 0.40
+    min_stride_m: 0.30
+    max_stride_m: 1.35
+  heading:
+    use_magnetometer_correction: true
+    mag_alpha: 0.04  # complementary filter weight when mag passes quality check
+    gyro_bias_init_samples: 50
+    mag_min_norm_ut: 20.0
+    mag_max_norm_ut: 80.0
+    mag_max_yaw_diff_rad: 0.85
+  floor:
+    enabled: true
+    floor_height_m: 3.2
+    floor_change_threshold_m: 2.2
+    hysteresis_m: 0.6

@@ -1,0 +1,21 @@
+# Deterministic TCN displacement baseline configuration.
+extends: default.yaml
+
+model:
+  name: tcn
+  type: tcn
+  input_features: [lin_ax, lin_ay, lin_az, gx, gy, gz]
+  output_dim: 2
+  num_channels: [32, 32, 64, 64]
+  kernel_size: 3
+  dropout: 0.15
+
+training:
+  epochs: 20
+  batch_size: 32
+  learning_rate: 0.001
+  weight_decay: 0.0001
+  grad_clip_norm: 1.0
+  early_stopping_patience: 6
+  loss: mse
+  save_best_only: true

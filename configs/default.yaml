@@ -1,0 +1,48 @@
+# Default configuration for the indoor_nav pipeline.
+project:
+  name: indoor-nav
+  seed: 42
+  device: cpu  # "cpu" or "cuda"
+  is_synthetic_demo: false
+
+paths:
+  raw_data_dir: data/raw
+  processed_data_dir: data/processed
+  floorplans_input_dir: data/floorplans/input
+  floorplans_processed_dir: data/floorplans/processed
+  checkpoints_dir: checkpoints
+  runs_dir: experiments/runs
+  results_dir: experiments/results
+
+data:
+  target_rate_hz: 50.0
+  gravity_mps2: 9.80665
+  filter:
+    enabled: true
+    type: butterworth_lowpass
+    cutoff_hz: 15.0
+    order: 4
+  magnetometer:
+    enabled: true
+    min_norm_ut: 20.0
+    max_norm_ut: 80.0
+    min_accuracy: 2  # Android SensorManager accuracy 2 (MEDIUM) or 3 (HIGH)
+  barometer:
+    enabled: true
+    smoothing_window: 15
+    sea_level_pressure_hpa: 1013.25
+    floor_height_m: 3.2
+    floor_change_threshold_m: 2.2
+  windowing:
+    window_duration_s: 2.0
+    stride_s: 0.5
+    horizon_s: 1.0  # displacement target interval length
+  splits:
+    train_ratio: 0.70
+    val_ratio: 0.15
+    test_ratio: 0.15
+    group_by: user_split_id  # prevents leakage across users/sessions
+
+evaluation:
+  rte_windows_s: [5.0, 10.0, 20.0]
+  align_mode: origin_yaw  # "none", "origin", "origin_yaw", "se2"

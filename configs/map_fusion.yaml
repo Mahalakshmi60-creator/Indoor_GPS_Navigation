@@ -1,0 +1,54 @@
+# Sensor fusion and map-constrained particle filter configuration (Phases 2 & 3).
+extends: default.yaml
+
+fusion:
+  primary_filter: particle  # "ekf" or "particle"
+  weighting_mode: uncertainty_aware  # "fixed" or "uncertainty_aware"
+  use_magnetometer: true
+  use_barometer: true
+  use_map_constraints: true
+  fixed_pos_std_m: 0.35
+  fixed_yaw_std_rad: 0.12
+
+  ekf:
+    init_pos_std_m: 0.25
+    init_yaw_std_rad: 0.10
+    process_pos_std_m: 0.15
+    process_yaw_std_rad: 0.05
+    mag_yaw_std_rad: 0.22
+    min_eig_eps: 1.0e-6
+
+  particle:
+    num_particles: 400
+    init_pos_std_m: 0.25
+    init_yaw_std_rad: 0.12
+    motion_yaw_std_rad: 0.05
+    mag_yaw_std_rad: 0.25
+    resample_ess_ratio: 0.5
+    min_effective_weight: 1.0e-12
+    roughening_pos_std_m: 0.02
+    roughening_yaw_std_rad: 0.005
+
+  map_constraints:
+    enabled: true
+    wall_penalty_strength: 3.5     # log-likelihood penalty for confidently occupied cell
+    unknown_penalty_strength: 0.25 # mild penalty for unknown/out-of-bounds cells
+    free_bonus_strength: 0.15
+    softening_confidence_floor: 0.15  # prevents hard rejection when map is uncertain
+    door_traversable_prob: 0.90
+    check_line_of_sight: true
+    los_samples_per_step: 8
+
+mapping:
+  resolution_m_per_px: 0.05
+  clahe_clip_limit: 2.0
+  adaptive_block_size: 31
+  adaptive_c: 11
+  morph_kernel_px: 3
+  min_wall_area_px: 40
+  wall_thickness_dilation_px: 1
+  door_min_gap_m: 0.65
+  door_max_gap_m: 1.85
+  origin_x_m: 0.0
+  origin_y_m: 0.0
+  rotation_rad: 0.0

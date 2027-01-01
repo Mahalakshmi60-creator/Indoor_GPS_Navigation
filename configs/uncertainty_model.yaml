@@ -1,0 +1,30 @@
+# Uncertainty-aware inertial model configuration (Phase 2).
+extends: default.yaml
+
+model:
+  name: uncertainty_tcn
+  type: uncertainty_tcn  # "uncertainty_tcn" or "uncertainty_lstm"
+  input_features: [lin_ax, lin_ay, lin_az, gx, gy, gz]
+  num_channels: [32, 32, 64, 64]
+  hidden_size: 64
+  num_layers: 2
+  kernel_size: 3
+  dropout: 0.15
+  covariance_mode: full  # "diagonal" or "full"
+  min_variance: 1.0e-4
+  max_log_var: 6.0
+
+training:
+  epochs: 25
+  batch_size: 32
+  learning_rate: 0.001
+  weight_decay: 0.0001
+  grad_clip_norm: 1.0
+  early_stopping_patience: 7
+  loss: gaussian_nll
+  warmup_mse_epochs: 3
+  save_best_only: true
+
+calibration:
+  num_bins: 10
+  nominal_coverages: [0.50, 0.80, 0.90, 0.95]
