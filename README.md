@@ -95,6 +95,7 @@ python scripts/run_demo.py
 - [Privacy & Safety](docs/PRIVACY_AND_SAFETY.md)
 - [Troubleshooting](docs/TROUBLESHOOTING.md)
 - [Android App Guide](android-app/README.md)
+- [Google Colab Training Notebook](notebooks/train_and_evaluate_colab.ipynb)
 
 ## Research Questions Preserved
 
